@@ -152,3 +152,29 @@ def esqueci_senha(dados: EsqueciSenhaEntrada, db: Session = Depends(get_db)):
     if token and settings.debug:
         resposta['token'] = token
     return resposta
+
+# ---------------------------------------------------------------------------
+# POST /auth/redefinir-senha — troca a senha usando o token (sem login)
+# ---------------------------------------------------------------------------
+@router.post('/redefinir-senha')
+def redefinir_senha(dados: RedefinirSenhaEntrada, db: Session = Depends(get_db)):
+
+    # 1) Resumimos o token digitado (mesmo sendo sha256) e procuramos pelo resumo
+    hash_digitado = hashlib.sha256(dados.token.encode('utf-8')).hexdigest()
+    usuario = db.query(Usuario).filter(Usuario.reset_token_hash == hash_digitado).first()
+    agora = datetime.now(timezone.utc).replace(tzinfo = None)       # UTC naive(igual ao banco)
+
+    # 2) 3 foras do token NÃO valer: não existe / nunca teve validade / validade passou
+    if usuario is None or usuario.reset_token_expira is None or usuario.reset_token_expira < agora:
+        raise HTTPException(status_code = 400, detail = 'Token inválido ou expirado')
+
+    # 3) Troca a senha (mesmo hash_senha do cadastro) e LIMPA o token:
+    # uso ÚNICO - se já usou, o mesmo token não vale de novo (evita reuso se vazar)
+    usuario.senha_hash = hash_senha(dados.senha)
+    usuario.reset_token_hash = None
+    usuario.reset_token_expira = None
+    db.commit()
+
+    # 4) Mensagem de sucesso (aqui PODE ser específica: não incorre de enumeração)
+    return {'detalhe': 'Senha redefinida com sucesso!'}
+

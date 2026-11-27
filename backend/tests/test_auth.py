@@ -141,5 +141,65 @@ def test_me_com_token_200(client):
     assert dados['atleta_id'] is None
 
 
+# ---------------------------------------------------------------------------
+# FASE 15 - esqueci minha senha
+# ---------------------------------------------------------------------------
 
+def test_esqueci_senha_email_inexistente_nao_vaza(client):
+    # resposta generica: mesmo código e mensagem de quando a conta EXISTE
+    r = client.post('/auth/esqueci-senha', json= {'email': 'naoexiste@teste.com'})
+    assert r.status_code == 200
+    assert r.json()['token'] is None        # sem token = sem pista de que a conta não existe
+
+def test_esqueci_senha_devolve_token_em_debug(client):
+    client.post('/auth/cadastro', json = {'nome': 'Ana Reset', 'email': 'ana@teste.com', 'senha': 'senhaantiga123'})
+    r = client.post('/auth/esqueci-senha', json = {'email': 'ana@teste.com'})
+    assert r.status_code == 200
+    assert r.json()['token']                # DEBUG= true no env. local devolve o token
+
+def test_fluxo_redefinir_senha_completo(client):
+    # 1) cria a conta com a senha "antiga"
+    client.post('/auth/cadastro', json = {'nome': 'Ana Reset', 'email': 'ana@teste.com', 'senha': 'senhaantiga123'})
+
+    # 2) pede o token de reset
+    token = client.post('/auth/esqueci-senha', json = {'email': 'ana@teste.com'}).json()['token']
+
+    # 3) redefine a senha usando o token
+    r = client.post('/auth/redefinir-senha', json = {'token': token, 'senha': 'novasenha123'})
+    assert r.status_code == 200
+
+    # 4) senha ANTIGA nao vale mais (401 = nao autentica)
+    r = client.post('/auth/login', json = {'email': 'ana@teste.com', 'senha': 'senhaantiga123'})
+    assert r.status_code == 401
+
+    # 5) senha NOVA vale (200 e vem o cracha JWT)
+    r = client.post('/auth/login', json = {'email': 'ana@teste.com', 'senha': 'novasenha123'})
+    assert r.status_code == 200
+
+def test_redefinir_token_uso_unico(client):
+    client.post('/auth/cadastro', json = {'nome': 'Ana Reset', 'email': 'ana@teste.com', 'senha': 'senhaantiga123'})
+    token = client.post('/auth/esqueci-senha', json = {'email': 'ana@teste.com'}).json()['token']
+    r1 = client.post('/auth/redefinir-senha', json = {'token': token, 'senha': 'nova123456'})
+    assert r1.status_code == 200
+    # mesmo token de novo: foi LIMPO depois do uso -> nao vale mais
+    r2 = client.post('/auth/redefinir-senha', json = {'token': token, 'senha': 'outra123456'})
+    assert r2.status_code == 400
+
+def test_redefinir_token_expirado(client, db_teste):
+    from datetime import datetime, timedelta, timezone
+    from app.models import Usuario
+    client.post('/auth/cadastro', json = {'nome': 'Ana Reset', 'email': 'ana@teste.com', 'senha': 'senhaantiga123'})
+    token = client.post('/auth/esqueci-senha', json = {'email': 'ana@teste.com'}).json()['token']
+    # por baixo dos panos (db_teste): joga a validade pra TRAS (1 minuto atras = ja passou)
+    u = db_teste.query(Usuario).filter(Usuario.email == 'ana@teste.com').first()
+    u.reset_token_expira = datetime.now(timezone.utc).replace(tzinfo = None) - timedelta(minutes = 1)
+    db_teste.commit()
+    r = client.post('/auth/redefinir-senha', json = {'token': token, 'senha': 'nova123456'})
+    assert r.status_code == 400
+    assert r.json()['detail'] == 'Token inválido ou expirado'
+
+def test_redefinir_token_invalido(client):
+    r = client.post('/auth/redefinir-senha', json = {'token': 'abc123forjado', 'senha': 'qualquer123'})
+    assert r.status_code == 400
+    assert r.json()['detail'] == 'Token inválido ou expirado'
 

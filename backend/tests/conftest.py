@@ -61,3 +61,21 @@ def client():
     app.dependency_overrides.clear()
     Base.metadata.drop_all(engine)
 
+# fixture que entrega uma SESSÃO DIRETA do banco de teste - para testes que
+# precisam mexer por baixo dos panos (Fase 15: fazer um token expirar)
+@pytest.fixture()
+def db_teste():
+    db = TestingSessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+'''Por que essa ferramenta existe? O client (fixture que você já usa) só faz requisições HTTP — não dá 
+pra mandar "expira esse token agora". Este db_teste entrega uma sessão de banco direto na mão 
+do teste: ele pode consultar e alterar linhas, como um admin. yield = "entrega o objeto, deixa o teste rodar, e só depois fecha" 
+(mesma ideia do get_db_teste).
+'''
+
+
+
