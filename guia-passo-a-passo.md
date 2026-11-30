@@ -1327,6 +1327,27 @@ cd C:\Users\jonat\Desktop\ScoutBase\backend
 - **Debounce = dois estados + timer** — o input atualiza a cada tecla, mas a API só recebe o valor final; `cleanup` do `useEffect` cancela o timer anterior senão dispara N requests
 - **`'''string'''` não é comentário** — funciona como expressão solta, mas é mau estilo; comentário em Python é `#`
 
+## Fase 15 — "Esqueci minha senha" (backend + frontend) — ✅ FECHADA em 30/11/2026
+
+> **Objetivo:** o usuário que perdeu a senha volta a entrar sozinho — fluxo completo de redefinição por token de uso único, com frontend de 2 passos.
+> **Estado final:** `32 passed` no pytest · build do frontend OK · sem SMTP: em dev o link aparece na própria tela (modo simulação), em produção entraria o envio por e-mail.
+
+### Blocos
+
+- [x] **15.1 Backend — token de reset** ✅ (30/11/2026) — colunas `reset_token_hash`/`reset_token_expira` em `usuario` + migration `b15f2a7c9d01`; `POST /auth/esqueci-senha` gera `secrets.token_urlsafe(32)`, guarda só o **sha256** (nunca o token puro), validade 30 min, resposta **sempre genérica** (anti-enumeração) e devolve o token na resposta só com `DEBUG=true`; `email.py` com modo simulação (imprime no console do uvicorn) + campos SMTP no `config.py` prontos pro futuro
+- [x] **15.2 Backend — troca de senha** ✅ (30/11/2026) — `POST /auth/redefinir-senha`: resumir o token digitado (sha256) → procura no banco → valida existência/expiração → `hash_senha` nova + **limpa o token (uso único)**; fixture `db_teste` (sessão direta no banco) p/ fazer token expirar nos testes; +6 testes (32 no total)
+- [x] **15.3 Frontend** ✅ (30/11/2026) — link "Esqueci minha senha" no `Login.jsx` + página `/esqueci-senha` com **2 passos num componente só** (com `?token=` na URL vira form de nova senha; sem, é form de e-mail) + link DEV clicável no modo simulação
+- [x] **15.4 Fecho** ✅ (30/11/2026) — checklist neste guia, item 16 na documentação, AGENTS.md, commit + push
+
+### Lições
+
+- **`usuario or None` vs `usuario is None`** — o "ou" invertido fez o objeto do usuário (verdadeiro) já nascer condição verdadeira → **todo token válido levava 400**; e quando não havia usuário, o próximo termo tentaria ler `None.reset_token_expira` (500). `is` é a pergunta certa: "é vazio?"
+- **String de erro é contrato** — `'Token nválido'` (letra "i" faltando) derrubou o teste que compara a mensagem; teste espelho exige digitação exata
+- **Resposta igual pra conta existente e inexistente** — se o backend dissesse "e-mail não encontrado", viraria caça a e-mails (enumeração); genérico é mais seguro
+- **Dois `def` com o mesmo nome = o segundo mata o primeiro** (silenciosamente!) — o teste da linha 154 virou código morto; renomear resolveu
+- **`if` sem `}` engole o resto do código** — o `return` principal do React ficou preso dentro do `if (feito)` e a função passou a devolver `undefined`; nem toda chave faltante quebra o build na hora
+- **Uso único = limpar os campos logo após usar** — mesmo que o link vaze depois da troca, ele já não vale nada
+
 ## Planejamento das próximas fases (definido em 12/11/2026)
 
 > Contexto: por enquanto projeto de **aprendizado**, mas sempre com **boas práticas de mercado** e preparado para virar **produto real que gera dinheiro** (pagamentos/planos ficam para depois — nem tocar agora).
@@ -1335,5 +1356,6 @@ cd C:\Users\jonat\Desktop\ScoutBase\backend
 - [x] **Fase 12 — Deploy (colocar no ar) ✅ FECHADA em 18/11/2026:** frontend na Vercel, backend na Render, Postgres no Supabase. Aprendido: variáveis de ambiente em produção, CORS em produção, build final, banco fora do Docker local. Pronto: nem portfólio (recrutador clica), nem produto real funcionava sem isso.
 - [x] **Fase 13 — Testes automatizados (pytest) ✅ FECHADA em 18/11/2026:** 21 testes (auth, vitrine, regras de negócio) em SQLite em memória, rodando em ~19s sem Docker; suíte pegou e corrigiu bug real no `deps.py`. Aprendido: pytest + TestClient, fixture de banco, teste vermelho como desfecho. Protege o que está no ar e é o que o mercado mais cobra.
 - [x] **Fase 14 — Busca avançada ✅ FECHADA em 19/11/2026:** busca por texto (ILIKE + `or_` em nome/clube/cidade) no backend com 5 testes novos (26 no total) + campo de busca com **debounce 400ms** na Vitrine. Valor de produto: o olheiro acha "zagueiro sub-17 de SP" em segundos.
+- [x] **Fase 15 — Esqueci minha senha ✅ FECHADA em 30/11/2026:** fluxo completo de redefinição por token sha256 de uso único (30 min, resposta anti-enumeração, modo simulação de e-mail) com 6 testes novos (32 no total) + página `/esqueci-senha` de 2 passos. Valor de produto: ninguém fica trancado da própria conta.
 - [ ] **Depois (quando virar dinheiro):** pagamentos/planos, notificações, admin — construir só com base estável.
-- [ ] **Pendências soltas (escolher a próxima com o aluno):** `DELETE /conta` (LGPD), "esqueci minha senha", polish/UX, busca de vídeo.
+- [ ] **Pendências soltas (escolher a próxima com o aluno):** `DELETE /conta` (LGPD), polish/UX, filtro "tem vídeo", envio real de e-mail (SMTP).

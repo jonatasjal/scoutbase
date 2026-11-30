@@ -277,7 +277,7 @@ A lógica aqui é: **cada fase entrega algo que funciona e pode ser demonstrado*
 
 - **Ferramenta:** pytest + `TestClient` do FastAPI; **banco SQLite em memória** por teste (`StaticPool` + `create_all`/`drop_all` na fixture `client`) — sem Docker, sem rede, sem tocar o banco real; ~19s para a suíte inteira
 - **Como rodar:** de dentro de `backend/`, `.\.venv\Scripts\python.exe -m pytest` (dependências só de dev em `requirements-dev.txt` — a produção não instala pytest)
-- **Cobertura hoje: 26 testes** — `test_smoke.py` (API viva), `test_auth.py` (cadastro/login/token com mensagens de erro exatas), `test_atletas.py` (vitrine, filtros, busca por texto em nome/clube/cidade, idade calculada, sem vazar e-mail/senha), `test_regras.py` (LGPD 400, duplicidade 409, permissão 403, token forjado 401)
+- **Cobertura hoje: 32 testes** — `test_smoke.py` (API viva), `test_auth.py` (cadastro/login/token com mensagens de erro exatas + fluxo completo de "esqueci minha senha": token expirado, inválido e de uso único), `test_atletas.py` (vitrine, filtros, busca por texto em nome/clube/cidade, idade calculada, sem vazar e-mail/senha), `test_regras.py` (LGPD 400, duplicidade 409, permissão 403, token forjado 401)
 - **Regra de ouro:** o teste é **espelho do código** — strings de erro copiadas literal (acentos); se a API mudar de resposta, o teste acusa
 - **Primeiro bug pegado pela suíte (Fase 13):** `get_current_user_optional` duplicada no `deps.py` com `header=` (sem o "s") → token inválido daria 500 em vez de 401 — corrigido apagando a cópia errada
 - **Testes manuais guiados:** roteiro de "caminho feliz" (cadastro → perfil → busca → mensagem) para validar antes de cada entrega de fase
@@ -406,10 +406,17 @@ A lógica aqui é: **cada fase entrega algo que funciona e pode ser demonstrado*
 
 15. ✅ Fase 14 — Busca avançada (FECHADA em 19/11/2026):
     - [x] 14.1 Backend — parâmetro `busca` no `GET /atletas`: `or_` + `ilike` em nome, clube e cidade (combinável com posicao/estado/categoria); `strip()` ignora busca vazia; +5 testes (26 no total)
-    - [x] 14.2 Frontend — campo de busca na Vitrine com **debounce 400ms** (dois estados: `busca` a cada tecla, `buscaNaApi` quando para de digitar) + mensagem de vazio
+    - [x] 14.2 Frontend — campo de busca na Vitrine com **debounce 400ms** (dois estados: `busca` a tecla, `buscaNaApi` quando para de digitar) + mensagem de vazio
     - [x] 14.3 Fecho documental — guia, documentação e AGENTS.md
 
-**Endpoints que já respondem hoje:** `GET /health`, `GET /`, `POST /auth/cadastro`, `POST /auth/login`, `GET /auth/me`, `PUT /perfil/completar`, `GET /perfil/{id}`, `GET /perfil/{id}/videos`, `GET /perfil/{id}/estatisticas`, `POST /videos/upload`, `POST /estatisticas`, `GET /atletas`, `PUT /olheiro/completar`, `GET /olheiro`, `POST`/`DELETE /atletas/{id}/favoritar`, `GET /meus-favoritos`, `POST /mensagens`, `GET /mensagens/conversa/{id}`, `PUT /mensagens/lidas/{id}`, `GET /mensagens/nao-lidas`, `POST /responsaveis`, `GET /responsaveis/meus-vinculos`, `DELETE /responsaveis/{id}`, `POST /avaliacoes`, `GET /avaliacoes/{tipo}/{id}`, `GET /avaliacoes/minhas`, `GET /dashboard/top-atletas`, `GET /dashboard/ranking-olheiros`, `GET /dashboard/resumo`, `GET /perfil/{id}/visualizacoes` — e mídia em `/media/uploads/{arquivo}`.
+16. ✅ Fase 15 — "Esqueci minha senha" (FECHADA em 30/11/2026):
+    - [x] 15.1 Backend — colunas `reset_token_hash`/`reset_token_expira` + migration `b15f2a7c9d01`; `POST /auth/esqueci-senha` gera token `token_urlsafe(32)`, guarda só o **sha256**, validade 30 min, resposta **sempre genérica** (anti-enumeração) e token na resposta só com `DEBUG=true`; modo simulação de e-mail (`email.py` imprime no console) + campos SMTP no `config.py`
+    - [x] 15.2 Backend — `POST /auth/redefinir-senha`: valida sha256 + expiração, troca `senha_hash` e **limpa o token (uso único)**; fixture `db_teste` (sessão direta); +6 testes (32 no total)
+    - [x] 15.3 Frontend — link "Esqueci minha senha" no Login + página `/esqueci-senha` com 2 passos (com `?token=` na URL vira form de nova senha) + rota no `App.jsx`
+    - [x] 15.4 Fecho documental — guia, documentação e AGENTS.md
+    - ⬜ Pendência futura: envio real de e-mail via SMTP (hoje é simulação)
+
+**Endpoints que já respondem hoje:** `GET /health`, `GET /`, `POST /auth/cadastro`, `POST /auth/login`, `GET /auth/me`, `POST /auth/esqueci-senha`, `POST /auth/redefinir-senha`, `PUT /perfil/completar`, `GET /perfil/{id}`, `GET /perfil/{id}/videos`, `GET /perfil/{id}/estatisticas`, `POST /videos/upload`, `POST /estatisticas`, `GET /atletas`, `PUT /olheiro/completar`, `GET /olheiro`, `POST`/`DELETE /atletas/{id}/favoritar`, `GET /meus-favoritos`, `POST /mensagens`, `GET /mensagens/conversa/{id}`, `PUT /mensagens/lidas/{id}`, `GET /mensagens/nao-lidas`, `POST /responsaveis`, `GET /responsaveis/meus-vinculos`, `DELETE /responsaveis/{id}`, `POST /avaliacoes`, `GET /avaliacoes/{tipo}/{id}`, `GET /avaliacoes/minhas`, `GET /dashboard/top-atletas`, `GET /dashboard/ranking-olheiros`, `GET /dashboard/resumo`, `GET /perfil/{id}/visualizacoes` — e mídia em `/media/uploads/{arquivo}`.
 
 **Testes validados na Fase 2 (até 13/10/2026):** cadastro→login→perfil do zero (TRUNCATE CASCADE); PUT idempotente (mesmo `id` em 2 chamadas); GET público 200/404/422; upload 201 com uuid no disco; `.txt` → 400; sem token → 401; `/media/...` → 200 `video/mp4` (inclusive com 304 de cache do navegador); `/perfil/1/videos` → 200 com 2 vídeos; `/perfil/999/videos` → 404. **14/10 (estatísticas):** POST 201 com upsert (atualiza em vez de duplicar); `valor: 0` → 422; sem token → 401; lista pública 200 com filtros; `?temporada=1999` → `[]`; `/perfil/999/estatisticas` → 404.
 
