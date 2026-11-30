@@ -41,6 +41,8 @@ export default function Login() {
           <input type="password" value={senha} onChange={e => setSenha(e.target.value)} required />
         </label>
 
+        <Link to='/esqueci-senha' className = 'esqueci'>Esqueci minha senha</Link>
+
         {erro && <p className="erro">{erro}</p>}
 
         <button type="submit" disabled={carregando}>

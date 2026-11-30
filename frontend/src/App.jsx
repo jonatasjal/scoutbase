@@ -12,6 +12,7 @@ import MinhaConta from './pages/MinhaConta'
 import Favoritos from './pages/Favoritos'
 import Mensagens from './pages/Mensagens'
 import Chat from './pages/Chat'
+import EsqueciSenha from './pages/EsqueciSenha'
 
 // Header separado porque precisa do contexto (useAuth só funciona
 // DENTRO do AuthProvider — por isso App envolve e Header fica dentro)
@@ -77,6 +78,7 @@ export default function App() {
           <Route path="/favoritos" element={<Favoritos />} />
           <Route path="/mensagens" element={<Mensagens />} />
           <Route path="/mensagens/:usuarioId" element={<Chat />} />
+          <Route path="/esqueci-senha" element={<EsqueciSenha />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
