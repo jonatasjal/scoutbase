@@ -415,3 +415,11 @@ class EsqueciSenhaSaida(BaseModel):
 class RedefinirSenhaEntrada(BaseModel):
     token: str                  # o recibo vindo do e-mail (ou do DEBUG)
     senha: str= Field(min_length = 6, max_length = 72)      # mesmas regras do cadastro
+
+# ---------------------------------------------------------------------------
+# EXCLUIR CONTA - Etapa irreversível
+# ---------------------------------------------------------------------------
+# Excluir conta é IRREVERSÍVEL → exige a senha de novo (o token prova que
+# você está logado; a senha prova que é VOCÊ — regra de mercado pra ação destrutiva)
+class ContaExclusaoEntrada(BaseModel):
+    senha: str

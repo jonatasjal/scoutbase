@@ -36,3 +36,20 @@
   padding: 6px 12px; font-size: 13px; cursor: pointer; color: var(--texto);
 }
 .linha-vinculo button:hover { border-color: var(--vermelho); color: var(--vermelho); }
+
+/* ---- Zona de perigo (Fase 16, LGPD): excluir conta ---- */
+.zona-perigo { border-color: var(--vermelho); }       /* borda vermelha = cuidado */
+.zona-perigo h2 { color: var(--vermelho); }
+
+.botao-perigo {
+  padding: 10px 16px; border: none; border-radius: 8px;
+  background: var(--vermelho); color: #fff; font-weight: bold;
+  font-size: 14px; cursor: pointer;
+}
+.botao-perigo:disabled { opacity: 0.6; cursor: wait; }
+
+.botao-neutro {
+  background: none; border: 1px solid var(--borda); border-radius: 8px;
+  padding: 10px 16px; color: var(--texto-fundo); font-size: 14px; cursor: pointer;
+}
+.botoes-perigo { display: flex; gap: 10px; }

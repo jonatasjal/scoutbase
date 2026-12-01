@@ -1,13 +1,14 @@
 // MinhaConta.jsx — a área logada: quem sou, minha ficha, quem me viu, meus vídeos
 import { useEffect, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../api/client'
 import Toast from '../components/Toast'
 import './MinhaConta.css'
 
 export default function MinhaConta() {
-  const { token } = useAuth()
+  const { token, sair } = useAuth()
+  const navegar = useNavigate()     // programa a "saida" da pagina apos excluir
   const [eu, setEu] = useState(null)        // /auth/me
   const [views, setViews] = useState(null)  // visualizações (só atleta)
   const [meusVideos, setMeusVideos] = useState([])
@@ -24,6 +25,9 @@ export default function MinhaConta() {
   const [fichaOlheiro, setFichaOlheiro] = useState({ organizacao: '', cargo: '' })
   const [vinculos, setVinculos] = useState(null)              // null = carregando · [] = nenhum
   const [novoVinculo, setNovoVinculo] = useState({ atleta_id: '', parentesco: '' })
+  const [confirmandoExclusao, setConfirmandoExclusao] = useState(false)  // form aberto?
+  const [senhaConta, setSenhaConta] = useState('')     // senha digitada na confirmação
+  const [excluindo, setExcluindo] = useState(false)    // loading do "Excluir"
 
   // 1) quem sou eu
   useEffect(() => {
@@ -169,6 +173,24 @@ export default function MinhaConta() {
       setOk('Vínculo removido')
     } catch (e) {
       setErro(e.detail)
+    }
+  }
+
+  // DELETE /conta — LGPD: apagar a conta é IRREVERSÍVEL. Mesmo logado,
+  // exigimos a senha de novo (se roubarem o token, sem a senha não apagam).
+  // Só saímos da sessão DEPOIS do backend confirmar (204).
+  async function excluirConta(e) {
+    e.preventDefault()
+    setErro(null); setExcluindo(true)
+    try {
+      await api('/conta', { method: 'DELETE', corpo: { senha: senhaConta } })
+      // conta apagada no servidor → derruba a sessão local e volta pra vitrine
+      sair()
+      navegar('/')
+    } catch (e) {
+      setErro(e.detail)          // ex.: "Senha incorreta" — fica na tela, form continua aberto
+    } finally {
+      setExcluindo(false)
     }
   }
 
@@ -333,6 +355,42 @@ export default function MinhaConta() {
           </form>
         </section>
       )}
+
+      {/* ---- Zona de perigo: excluir conta (LGPD) — sempre no fim da página ---- */}
+      <section className="cartao-secao zona-perigo">
+        <h2>⚠️ Excluir minha conta</h2>
+        <p>
+          Apaga <b>definitivamente</b> seus dados: perfil, mensagens, avaliações,
+          favoritos e vídeos. <b>Não dá para desfazer.</b>
+        </p>
+
+        {!confirmandoExclusao ? (
+          <button type="button" className="botao-perigo" onClick={() => setConfirmandoExclusao(true)}>
+            Excluir minha conta…
+          </button>
+        ) : (
+          <form onSubmit={excluirConta} className="grade-campos">
+            <label className="largura-toda">
+              Digite sua senha para confirmar
+              <input
+                type="password"
+                value={senhaConta}
+                onChange={e => setSenhaConta(e.target.value)}
+                placeholder="Sua senha atual"
+                required
+              />
+            </label>
+            <div className="botoes-perigo">
+              <button type="button" className="botao-neutro" onClick={() => setConfirmandoExclusao(false)}>
+                Cancelar
+              </button>
+              <button type="submit" className="botao-perigo" disabled={excluindo}>
+                {excluindo ? 'Excluindo…' : 'Excluir para sempre'}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
     </div>
   )
 }

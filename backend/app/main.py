@@ -56,7 +56,7 @@ from app.routers.auth import router as auth_router
 from app.routers.perfil import router as perfil_router
 from app.routers.videos import router as videos_router
 from app.routers.estatisticas import router as estatisticas_router
-from app.routers import atletas, auth, avaliacoes, dashboard, estatisticas, mensagens, olheiro, perfil, responsaveis, videos
+from app.routers import atletas, auth, avaliacoes, conta, dashboard, estatisticas, mensagens, olheiro, perfil, responsaveis, videos, conta
 
 app.include_router(auth_router)
 app.include_router(perfil_router)
@@ -68,6 +68,7 @@ app.include_router(mensagens.router)
 app.include_router(responsaveis.router)
 app.include_router(avaliacoes.router)
 app.include_router(dashboard.router)
+app.include_router(conta.router)
 
 # ==========================================================================
 # ROTAS
