@@ -1348,6 +1348,26 @@ cd C:\Users\jonat\Desktop\ScoutBase\backend
 - **`if` sem `}` engole o resto do código** — o `return` principal do React ficou preso dentro do `if (feito)` e a função passou a devolver `undefined`; nem toda chave faltante quebra o build na hora
 - **Uso único = limpar os campos logo após usar** — mesmo que o link vaze depois da troca, ele já não vale nada
 
+## Fase 16 — Excluir conta / LGPD (backend + frontend) — ✅ FECHADA em 03/12/2026
+
+> **Objetivo:** o usuário pode apagar a conta **inteira** sozinho (direito da LGPD de eliminação), com confirmação por senha — e o sistema apaga **tudo** sem deixar restos.
+> **Estado final:** `39 passed` no pytest · build do frontend OK · commit `1fbcc5d` (01/12/2026).
+
+### Blocos
+
+- [x] **16.1 Backend — `DELETE /conta`** ✅ (01/12/2026) — schema `ContaExclusaoEntrada {senha}`; novo `routers/conta.py` com `@router.delete('')`: confere a senha (**403 `'Senha incorreta'`** — mesmo logado exigimos a senha de novo, porque o token pode estar roubado) e apaga na **ordem certa das chaves estrangeiras** (mensagens → consentimento → NULL para responsável → avaliações → visualizações → favoritos → vínculos → vídeo+estatísticas **e arquivos do disco** (`PASTA_UPLOADS` reusado de `videos.py`) → perfil → usuário) com **um único `db.commit()` no fim** = transação tudo-ou-nada; sucesso = **204**
+- [x] **16.2 Testes — `test_conta.py`** ✅ (01/12/2026) — 7 testes: sem token 401, senha errada 403, sucesso 204 + confirmou na vitrine que sumiu (atleta, olheiro, responsável com vínculo e filho do vínculo); suíte foi de 32 → **39 passed**
+- [x] **16.3 Frontend — zona de perigo na Minha Conta** ✅ (01/12/2026) — botão vermelho "Excluir minha conta…" (fim da página, aviso de irreversibilidade) → form de senha → `api('/conta', {method:'DELETE'})` → `sair()` + vitrine; estilos `.zona-perigo`/`.botao-perigo`/`.botao-neutro` no `MinhaConta.css`; digitado pelo agente a pedido do aluno
+- [x] **16.4 Fecho** ✅ (03/12/2026) — checklist neste guia, item 17 na documentação, AGENTS.md, commit + push
+
+### Lições
+
+- **`TestClient.delete()` não aceita `json=`** — o método abreviado da lib não recebe body; o genérico `client.request('DELETE', ..., json=...)` aceita. Os 7 testes falharam com o mesmo `TypeError` — erro do bloco entregue, não da digitação (7 correções idênticas = sinal de erro sistemático, não de acidente)
+- **Excluir sem `ON DELETE CASCADE` = apagar do filho para o pai** — o banco barra se sobra um apontando para o que já sumiu; e **um `commit()` só no fim** = transação: ou apaga tudo, ou não apaga nada (nunca conta pela metade)
+- **Senha de novo mesmo logado** — sessão roubada não pode apagar conta; a senha é a prova de identidade, e a LGPD exige segurança proporcional ao dano
+- **Disco e banco juntos** — apagar o registro e deixar o `.mp4` no servidor vira arquivo órfão ocupando espaço; apagar o arquivo e deixar o registro vira link morto
+- **Padrão de confirmação para ações destrutivas** — esconder atrás de um botão, pedir algo que só o dono sabe (senha) e deixar o Cancelar óbvio; mesmo logado, destruir exige esforço
+
 ## Planejamento das próximas fases (definido em 12/11/2026)
 
 > Contexto: por enquanto projeto de **aprendizado**, mas sempre com **boas práticas de mercado** e preparado para virar **produto real que gera dinheiro** (pagamentos/planos ficam para depois — nem tocar agora).
@@ -1357,5 +1377,6 @@ cd C:\Users\jonat\Desktop\ScoutBase\backend
 - [x] **Fase 13 — Testes automatizados (pytest) ✅ FECHADA em 18/11/2026:** 21 testes (auth, vitrine, regras de negócio) em SQLite em memória, rodando em ~19s sem Docker; suíte pegou e corrigiu bug real no `deps.py`. Aprendido: pytest + TestClient, fixture de banco, teste vermelho como desfecho. Protege o que está no ar e é o que o mercado mais cobra.
 - [x] **Fase 14 — Busca avançada ✅ FECHADA em 19/11/2026:** busca por texto (ILIKE + `or_` em nome/clube/cidade) no backend com 5 testes novos (26 no total) + campo de busca com **debounce 400ms** na Vitrine. Valor de produto: o olheiro acha "zagueiro sub-17 de SP" em segundos.
 - [x] **Fase 15 — Esqueci minha senha ✅ FECHADA em 30/11/2026:** fluxo completo de redefinição por token sha256 de uso único (30 min, resposta anti-enumeração, modo simulação de e-mail) com 6 testes novos (32 no total) + página `/esqueci-senha` de 2 passos. Valor de produto: ninguém fica trancado da própria conta.
+- [x] **Fase 16 — Excluir conta (LGPD) ✅ FECHADA em 03/12/2026:** `DELETE /conta` com senha, exclusão em ordem de chaves estrangeiras numa única transação (disco + banco), zona de perigo na Minha Conta + 7 testes novos (39 no total). Valor de produto: conformidade com a LGPD — dá direito de apagar a conta.
 - [ ] **Depois (quando virar dinheiro):** pagamentos/planos, notificações, admin — construir só com base estável.
-- [ ] **Pendências soltas (escolher a próxima com o aluno):** `DELETE /conta` (LGPD), polish/UX, filtro "tem vídeo", envio real de e-mail (SMTP).
+- [ ] **Pendências soltas (escolher a próxima com o aluno):** polish/UX, filtro "tem vídeo", envio real de e-mail (SMTP).
